@@ -1,0 +1,678 @@
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Escape The Smoke - ภารกิจชีวิตปลอดบุหรี่</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --board-size: 94vw;
+            --max-board-px: 580px;
+        }
+        @media (min-height: 800px) { --board-size: 78vh; }
+
+        body {
+            font-family: 'Prompt', sans-serif;
+            background: #020617;
+            color: #fff;
+            margin: 0; padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .board-container {
+            position: relative;
+            width: var(--board-size);
+            max-width: var(--max-board-px);
+            aspect-ratio: 1;
+        }
+
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(11, 1fr);
+            grid-template-rows: repeat(11, 1fr);
+            gap: 2px;
+            width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            position: relative;
+        }
+
+        .board-center-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            text-align: center;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .cell {
+            background: #ffffff;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.38rem;
+            font-weight: 900;
+            color: #000;
+            position: relative;
+            text-align: center;
+            transition: all 0.2s;
+            line-height: 1.1;
+            padding: 2px;
+            text-transform: uppercase;
+            z-index: 10;
+        }
+
+        .cell-start { background: #fbbf24 !important; color: #000 !important; font-size: 0.45rem; }
+        .cell-empty { background: #1e293b !important; color: rgba(255,255,255,0.4) !important; box-shadow: none !important; border: 1px dashed rgba(255,255,255,0.1); }
+        .type-yesno { background: #38bdf8 !important; color: #fff !important; } 
+        .type-knowledge { background: #f472b6 !important; color: #fff !important; } 
+        .type-scenario { background: #fb7185 !important; color: #fff !important; } 
+        .type-checkpoint { background: #ef4444 !important; color: #fff !important; font-size: 0.55rem !important; } 
+        .type-plane { background: #22c55e !important; color: #fff !important; font-size: 0.55rem !important; } 
+
+        .player-token {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            border: 1.5px solid #fff;
+            position: absolute;
+            z-index: 50;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .dice-box {
+            font-size: 2rem;
+            width: 55px; height: 55px;
+            background: white; color: #000;
+            border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 0 #cbd5e1;
+            cursor: pointer;
+            user-select: none;
+        }
+        .dice-box:active { transform: translateY(2px); box-shadow: 0 2px 0 #cbd5e1; }
+
+        .p-count-btn {
+            width: 42px; height: 42px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 10px; font-weight: 800;
+            border: 2px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.05);
+            color: #94a3b8;
+        }
+        .p-count-btn.active {
+            background: #f43f5e; color: white; border-color: #fb7185;
+            transform: scale(1.05);
+        }
+
+        .modal-btn {
+            width: 100%; padding: 0.85rem;
+            background: #f8fafc; color: #0f172a;
+            font-weight: 700; border-radius: 1rem;
+            border-bottom: 4px solid #e2e8f0;
+            margin-bottom: 0.5rem; font-size: 0.85rem;
+            text-align: left;
+            line-height: 1.3;
+        }
+        .modal-btn:active { transform: translateY(2px); border-bottom-width: 2px; }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen" class="fixed inset-0 flex items-center justify-center p-6 bg-slate-950 z-[100]">
+    <div class="w-full max-w-sm space-y-6 text-center">
+        <div class="space-y-2">
+            <h1 class="text-4xl font-black text-white italic uppercase tracking-tighter">ESCAPE THE <span class="text-rose-500">SMOKE</span></h1>
+            <div class="bg-rose-500/20 text-rose-400 py-1 px-4 rounded-full inline-block text-sm font-bold">ภารกิจชีวิตปลอดบุหรี่</div>
+        </div>
+
+        <div class="bg-slate-900/60 p-6 rounded-[2rem] border border-white/5 shadow-2xl space-y-5 text-left">
+            <div class="space-y-3">
+                <span class="text-[10px] font-black text-slate-400 uppercase ml-1">เลือกจำนวนผู้เล่น</span>
+                <div class="flex justify-between gap-2 bg-slate-800/40 p-1 rounded-xl">
+                    <button class="p-count-btn" onclick="selectPlayers(2, this)">2</button>
+                    <button class="p-count-btn" onclick="selectPlayers(3, this)">3</button>
+                    <button class="p-count-btn" onclick="selectPlayers(4, this)">4</button>
+                    <button class="p-count-btn" onclick="selectPlayers(5, this)">5</button>
+                </div>
+            </div>
+
+            <div id="names-box" class="space-y-2 max-h-[160px] overflow-y-auto no-scrollbar"></div>
+
+            <button onclick="startGame()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-4 rounded-xl shadow-lg border-b-4 border-rose-800 transition-all">เริ่มภารกิจ</button>
+        </div>
+    </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game-screen" class="hidden h-full flex flex-col items-center justify-around py-2 opacity-0 transition-opacity">
+    <div class="w-full max-w-[580px] grid grid-cols-2 gap-3 px-4">
+        <div class="bg-slate-900/80 p-3 rounded-2xl border border-white/10">
+            <div id="rankings" class="space-y-1"></div>
+        </div>
+        <div class="bg-white p-3 rounded-2xl flex flex-col items-center justify-center relative shadow-xl">
+            <div id="active-player-name" class="text-slate-950 font-black text-[10px] mb-1 uppercase">PLAYER</div>
+            <div id="dice" class="dice-box" onclick="rollDice()">🎲</div>
+            <div id="card-counter" class="absolute -top-1 -right-1 bg-rose-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full">0/20</div>
+        </div>
+    </div>
+
+    <div class="board-container">
+        <div id="board" class="board-grid">
+            <div class="board-center-text">
+                <h2 class="text-white/20 font-black text-2xl italic tracking-tighter leading-none">ESCAPE THE<br><span class="text-rose-500/20">SMOKE</span></h2>
+                <p class="text-white/10 text-[8px] font-bold mt-1 uppercase">Life Mission</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL UI -->
+<div id="modal" class="fixed inset-0 bg-slate-950/98 backdrop-blur-md hidden z-[200] flex items-center justify-center p-4">
+    <div id="modal-content" class="max-w-xs w-full bg-white p-6 rounded-[2rem] shadow-2xl text-slate-900 overflow-y-auto max-h-[90vh] no-scrollbar">
+        <div id="card-badge" class="inline-block px-3 py-1 rounded-full text-[9px] font-black text-white mb-4 uppercase"></div>
+        <div id="card-question" class="text-lg font-black mb-6 leading-tight"></div>
+        
+        <div id="type-box" class="hidden mb-6">
+            <input type="text" id="type-input" class="w-full p-4 bg-slate-100 border-2 border-slate-200 rounded-xl text-center font-black text-lg text-slate-900 outline-none" placeholder="พิมพ์คำตอบ...">
+        </div>
+
+        <div id="feedback-summary" class="hidden mb-6 space-y-2">
+            <div id="feedback-list" class="space-y-1.5"></div>
+        </div>
+
+        <div id="final-results" class="hidden mb-6 space-y-2">
+            <div id="final-rank-list"></div>
+        </div>
+
+        <div id="card-btns" class="flex flex-col"></div>
+    </div>
+</div>
+
+<script>
+    // --- DATABASE ---
+    const DB_YN = [
+        {q:"นิโคตินทำให้สมองส่วนหน้าพัฒนาช้าลงในวัยรุ่น?", a:true, r:"ถูกต้อง! ทำลายการตัดสินใจและการคุมอารมณ์"},
+        {q:"บุหรี่ไฟฟ้าเป็นเพียงละอองไอน้ำบริสุทธิ์?", a:false, r:"ผิด! มันคือละอองเคมีและโลหะหนัก"},
+        {q:"ควันมือสองจากบุหรี่ไฟฟ้าไม่เป็นอันตรายต่อเด็ก?", a:false, r:"ไม่จริง! สารพิษส่งต่อถึงคนรอบข้างได้"},
+        {q:"การลองพอดเพียงครั้งเดียวก็ทำให้เสพติดได้?", a:true, r:"ใช่! นิโคตินออกฤทธิ์ต่อสมองอย่างรวดเร็ว"},
+        {q:"น้ำยาบุหรี่ไฟฟ้ารสผลไม้ปลอดภัยกว่ารสยาสูบ?", a:false, r:"ไม่จริง! สารแต่งกลิ่นโดนความร้อนจะเปลี่ยนเป็นพิษ"},
+        {q:"พอดใช้แล้วทิ้งปลอดภัยกว่าแบบเติมน้ำยา?", a:false, r:"ไม่จริง! ทุกรูปแบบมีนิโคตินและสารก่อมะเร็ง"},
+        {q:"การเลิกนิโคตินทำให้หงุดหงิดและสมาธิสั้นในช่วงแรก?", a:true, r:"ใช่! เป็นอาการถอนยาจากการเสพติด"}
+    ];
+
+    const DB_KN = [
+        {q:"โรคปอดอักเสบรุนแรงจากบุหรี่ไฟฟ้าเรียกว่าอะไร?", k:["EVALI","อีวาลี่"], r:"EVALI ทำลายถุงลมปอดถาวร"},
+        {q:"สารในพอดที่ทำให้ติดหนึบคืออะไร?", k:["นิโคติน","Nicotine"], r:"นิโคตินคือสารเสพติดรุนแรง"},
+        {q:"สายด่วนเลิกบุหรี่คือเบอร์อะไร?", k:["1600"], r:"โทร 1600 เพื่อขอคำปรึกษาฟรี"},
+        {q:"อวัยวะที่นิโคตินทำลายมากที่สุดในวัยรุ่น?", k:["สมอง","ปอด","หัวใจ"], r:"สมองส่วนการเรียนรู้ถูกทำลาย"},
+        {q:"ควันมือที่ติดอยู่ตามเบาะรถหรือโซฟาเรียกว่าควันมือที่เท่าไหร่?", k:["3","สาม"], r:"ควันมือสาม อันตรายต่อเด็กเล็ก"}
+    ];
+
+    const DB_SC = [
+        {
+            q:"รุ่นพี่ที่สนิทพกบุหรี่ไฟฟ้ามาโรงเรียนแล้วชวนคุณไปลองในห้องน้ำหลังเลิกเรียน คุณจะทำอย่างไร? (Special card)",
+            o:[
+                {t:"ปฏิเสธและบอกว่าเหม็นควัน", p:3, r:"ยอดเยี่ยม! การปฏิเสธทันทีคือเกราะป้องกันที่ดีที่สุด"},
+                {t:"รับไว้เฉยๆ", p:-2, r:"เสี่ยงมาก! การถือครองมีความผิดและอาจใจอ่อนภายหลัง"},
+                {t:"ลอง", p:-3, r:"อันตราย! การลองครั้งแรกคือจุดเริ่มต้นของการเสพติด"}
+            ]
+        },
+        {
+            q:"เพื่อนในกลุ่มล้อคุณว่า 'ลูกแหง่' หรือ 'ปอดแหก' เพราะคุณไม่กล้าลอง Toy Pod รสใหม่ คุณจะตอบกลับว่าอะไร?",
+            o:[
+                {t:"บอกว่า 'เราปอดเหล็กว่ะ จะเก็บไว้หายใจ'", p:3, r:"เฉียบขาด! ความเท่ที่แท้จริงคือการมีสุขภาพที่ดี"},
+                {t:"นิ่งเงียบและเดินหนีแบบอายๆ", p:2, r:"ดีที่เดินหนี แต่จงภูมิใจที่เลือกสิ่งถูกต้อง"},
+                {t:"สูบโชว์ไปเลยว่าไม่กลัว", p:-1, r:"พลาดแล้ว! การเอาชนะคำดูถูกด้วยสิ่งผิดมีแต่เสียกับเสีย"}
+            ]
+        },
+        {
+            q:"คุณไปงานวันเกิดเพื่อนแล้วเห็นทุกคนในงานถือบุหรี่ไฟฟ้าคนละอัน คุณจะวางตัวอย่างไรให้ดูไม่แปลกแยกแต่ไม่ต้องสูบ? (Special card)",
+            o:[
+                {t:"ถือแก้วน้ำแทนและชวนคุยเรื่องอื่น", p:3, r:"ฉลาดมาก! หาจุดสนใจอื่นแทนเพื่อลดแรงกดดัน"},
+                {t:"ยืนถือไว้เฉยๆ ให้ดูเหมือนสูบ", p:-1, r:"เสี่ยง! สารพิษมือสองเข้าสู่ร่างกายและเพื่อนจะนึกว่าคุณสูบ"},
+                {t:"สูบตามคนอื่นจะได้ไม่แปลกแยก", p:-3, r:"อันตราย! สังคมที่ดีไม่ควรบังคับให้เราทำลายสุขภาพตัวเอง"}
+            ]
+        },
+        {
+            q:"มีโฆษณาใน TikTok บอกว่าบุหรี่ไฟฟ้ารสสตรอว์เบอร์รี่ช่วยให้ผ่อนคลายจากการอ่านหนังสือ คุณจะเชื่อหรือไม่?",
+            o:[
+                {t:"ไม่เชื่อ เพราะเป็นโฆษณาชวนเชื่อ", p:2, r:"ถูกต้อง! กลิ่นหอมคือกับดักหลอกล่อให้เราติดนิโคติน"},
+                {t:"แคปไปถามเพื่อนว่าจริงไหม", p:-1, r:"ควรตรวจสอบจากแหล่งข้อมูลที่เชื่อถือได้ เช่น หมอหรือครู"},
+                {t:"เชื่อและสั่งซื้อมาลองดู", p:-2, r:"ใจเย็นๆ! ความผ่อนคลายปลอมๆ จะตามมาด้วยการเสพติด"}
+            ]
+        },
+        {
+            q:"เพื่อนสนิทแอบเอาบุหรี่ไฟฟ้ามาฝากไว้ในกระเป๋าของคุณเพราะกลัวครูตรวจค้น คุณจะจัดการอย่างไร?",
+            o:[
+                {t:"บอกเพื่อนว่า 'เอาออกไป ไม่อยากซวย'", p:3, r:"ดีมาก! เพื่อนที่ดีต้องไม่นำความเดือดร้อนมาให้กัน"},
+                {t:"ยอมช่วยเพราะเห็นแก่เพื่อน", p:-2, r:"ระวัง! ถ้าครูตรวจพบ คุณคือคนที่มีความผิดเต็มๆ"},
+                {t:"แอบเอาไปซ่อนในลิ้นชักคนอื่น", p:-2, r:"นอกจากจะเสี่ยงแล้ว ยังสร้างความเดือดร้อนให้ผู้อื่นด้วย"}
+            ]
+        },
+        {
+            q:"คุณเห็นน้อง ม.1 แอบสูบบุหรี่ไฟฟ้าที่หลังอาคารเรียน ในฐานะรุ่นพี่ คุณจะเข้าไปพูดอะไรกับน้อง? (Special card)",
+            o:[
+                {t:"เตือนน้องว่า 'เสียสุขภาพและระวังโดนจับ'", p:3, r:"ยอดเยี่ยม! การเตือนสติรุ่นน้องคือหน้าที่ของรุ่นพี่ที่ดี"},
+                {t:"แอบถ่ายรูปส่งครูฝ่ายปกครองทันที", p:2, r:"เป็นการแจ้งเหตุที่ช่วยน้องได้ในระยะยาว"},
+                {t:"เดินเข้าไปขอลองสูบด้วย", p:-1, r:"เป็นตัวอย่างที่ไม่ดีอย่างยิ่งและทำร้ายตัวเองด้วย"}
+            ]
+        },
+        {
+            q:"มีคนแปลกหน้ายื่น 'นิโคตินเพ้า' ให้ลองในงานเทศกาล โดยบอกว่า 'มันคือหมากฝรั่งชนิดใหม่' คุณจะเช็กอย่างไร?",
+            o:[
+                {t:"ปฏิเสธและเช็กฉลาก (ถ้าไม่มีให้ทิ้ง)", p:1, r:"ถูกต้อง! อย่ารับของกินจากคนแปลกหน้าโดยเฉพาะที่ไม่มีฉลาก"},
+                {t:"รับไว้แต่ไม่กล้ากิน", p:-1, r:"ทางที่ดีควรปฏิเสธไปเลยเพื่อตัดปัญหา"},
+                {t:"ลองชิมดูเพราะคิดว่าเป็นขนม", p:-2, r:"อันตราย! นิโคตินแบบแผ่นแปะหรือเคี้ยวมีฤทธิ์แรงมาก"}
+            ]
+        },
+        {
+            q:"คุณเริ่มสังเกตว่าเพื่อนที่สูบบุหรี่ไฟฟ้ามีอาการไอเรื้อรังและตัวสั่นเวลาไม่ได้สูบ คุณจะเตือนเพื่อนอย่างไร? (Special card)",
+            o:[
+                {t:"บอกเพื่อนว่า 'ไปหาหมอเถอะ อาการไม่ดีแล้ว'", p:3, r:"ถูกต้อง! นี่คือสัญญาณของการเสพติดและปอดอักเสบ"},
+                {t:"อธิบายเรื่องการอักเสบของทางเดินหายใจ", p:1, r:"ดีมากที่ให้ความรู้เพื่อนเพื่อให้เขาตระหนัก"},
+                {t:"บอกเพื่อนว่า 'เท่ดี เหมือนดีดๆ'", p:-2, r:"การสนับสนุนเพื่อนในทางที่ผิดคือการทำร้ายเพื่อน"}
+            ]
+        },
+        {
+            q:"แฟนหรือคนที่คุณแอบชอบขอให้คุณลองสูบบุหรี่ไฟฟ้าเพื่อ 'พิสูจน์ความรัก' คุณจะตัดสินใจอย่างไร?",
+            o:[
+                {t:"บอกว่า 'ถ้ารักกันจริง อย่าชวนทำลายปอด'", p:3, r:"เด็ดขาด! คนที่รักเราจริงต้องอยากให้เราสุขภาพดี"},
+                {t:"บอกว่าขอคิดดูก่อน", p:1, r:"ควรปฏิเสธไปเลยเพื่อความชัดเจน"},
+                {t:"ยอมลองเพื่อให้แฟนพอใจ", p:-2, r:"ความรักไม่ควรต้องพิสูจน์ด้วยการทำร้ายตัวเอง"}
+            ]
+        },
+        {
+            q:"คุณพบว่าบุหรี่ไฟฟ้าที่เพื่อนใช้มีรูปทรงเหมือนปากกาไฮไลท์จนแทบแยกไม่ออก คุณจะรู้สึกอย่างไรต่อการออกแบบนี้? (Special card)",
+            o:[
+                {t:"รู้สึกว่ามันน่ากลัวเพราะหลอกให้เด็กติด", p:3, r:"ถูกต้อง! นี่คือกลยุทธ์การตลาดที่จงใจหลอกล่อเยาวชน"},
+                {t:"รู้สึกว่าเจ๋งดี น่าพกไปเรียน", p:-3, r:"ระวัง! สิ่งที่ดูเจ๋งอาจแฝงไปด้วยพิษร้ายที่ทำลายอนาคต"},
+                {t:"ถามเพื่อนว่าซื้อที่ไหน", p:-3, r:"อย่าหาทำ! การพกพาบุหรี่ไฟฟ้าในสถานศึกษามีความผิดร้ายแรง"}
+            ]
+        },
+        {
+            q:"มีคนบอกคุณว่า 'พอตเค' ช่วยให้เล่นเกมได้เทพขึ้นและมีสมาธิมากขึ้น คุณจะกล้าเสี่ยงลองไหม? (Special card)",
+            o:[
+                {t:"ไม่ลอง เพราะมันคือสารเสพติดอันตราย", p:2, r:"ถูกต้อง! 'พอตเค' มีส่วนผสมของยาเคซึ่งอันตรายถึงชีวิต"},
+                {t:"ดูคนอื่นสูบก่อนว่าเทพจริงไหม", p:-2, r:"อย่าเอาชีวิตไปเสี่ยงกับคำโฆษณาชวนเชื่อ"},
+                {t:"ลองสูบก่อนลงแรงก์", p:-3, r:"พลาดหนัก! นอกจากเสียสุขภาพแล้วยังผิดกฎหมายร้ายแรง"}
+            ]
+        },
+        {
+            q:"มีการจัดนิทรรศการเรื่องบุหรี่ไฟฟ้าที่โรงเรียน คุณจะนำเสนอเรื่องอะไรให้เพื่อนจำได้แม่นที่สุด?",
+            o:[
+                {t:"นำเสนอเรื่อง 'โลหะหนักที่พ่นออกพอด'", p:2, r:"ดีมาก! ข้อมูลเชิงวิทยาศาสตร์ช่วยให้เพื่อนกลัวความจริง"},
+                {t:"วาดรูปพอดสวยๆ ลงฟิวเจอร์บอร์ด", p:1, r:"ควรเน้นที่โทษมากกว่าความสวยงามของตัวเครื่อง"},
+                {t:"แอบหลับหลังห้อง", p:-1, r:"คุณกำลังพลาดโอกาสได้รับข้อมูลสำคัญที่จะปกป้องตัวเอง"}
+            ]
+        },
+        {
+            q:"คุณอยู่ในวงที่เพื่อนส่งบุหรี่ไฟฟ้าต่อๆ กันมาจนถึงมือคุณ คุณจะส่งต่อหรือจะพูดว่าอะไร?",
+            o:[
+                {t:"ปฏิเสธ และไม่รับ", p:3, r:"ยอดเยี่ยม! การตัดวงจรที่ตัวเราคือการป้องกันที่ดีที่สุด"},
+                {t:"ส่งต่อให้คนถัดไปโดยไม่สูบ (หรือวางลง)", p:2, r:"ดีที่ไม่สูบ แต่ถ้าเตือนเพื่อนได้จะดีมาก"},
+                {t:"สูบต่อจากคนก่อนหน้า", p:-3, r:"อันตรายทั้งจากนิโคตินและเชื้อโรคจากน้ำลายผู้อื่น"}
+            ]
+        },
+        {
+            q:"หากคุณสามารถย้อนเวลาไปบอกเพื่อนที่เริ่มติดบุหรี่ไฟฟ้าได้ 1 ประโยคคุณจะพูดว่าอะไร?",
+            o:[
+                {t:"'อย่าลองเลย ติดแล้วเลิกยากกว่าที่คิด'", p:2, r:"จริงที่สุด! การไม่เริ่มเลยคือวิธีที่ง่ายที่สุด"},
+                {t:"ระวังครูจับได้นะ", p:1, r:"ควรเน้นที่สุขภาพมากกว่าแค่เรื่องกลัวโดนจับ"},
+                {t:"'รสนี้อร่อยนะ ลองเลย'", p:-3, r:"การชักชวนเพื่อนเข้าสู่ทางเสพติดคือการทำลายอนาคตเพื่อน"}
+            ]
+        },
+        {
+            q:"คุณเห็นเพื่อนโพสต์รูปพ่นควันบุหรี่ไฟฟ้าลงในโซเชียลส่วนตัว คุณจะเข้าไปคอมเมนต์หรือเตือนเขาไหม? (Special card)",
+            o:[
+                {t:"เตือน DM ไปบอกว่า 'ระวังโดนแคปไปฟ้อง'", p:3, r:"ดีมาก! การเตือนเป็นการส่วนตัวช่วยรักษาหน้าและหวังดีจริง"},
+                {t:"คอมเมนต์ล้อเลียนใต้โพสต์", p:-1, r:"อาจทำให้เพื่อนโกรธและไม่ยอมรับฟังคำเตือน"},
+                {t:"กดไลก์และแชร์ต่อ", p:-3, r:"การส่งเสริมพฤติกรรมผิดๆ ในโซเชียลยิ่งทำให้คนเห็นผิดเป็นชอบ"}
+            ]
+        },
+        {
+            q:"มีร้านค้าแถวโรงเรียนแอบขายบุหรี่ไฟฟ้าให้เด็กนักเรียน คุณจะจัดการกับข้อมูลนี้อย่างไร?",
+            o:[
+                {t:"แจ้งผู้ใหญ่หรือครูให้ช่วยตรวจสอบ", p:3, r:"พลเมืองดี! การกำจัดแหล่งขายช่วยลดจำนวนนักสูบหน้าใหม่"},
+                {t:"เดินผ่านไปเฉยๆ ไม่ยุ่ง", p:1, r:"รอดตัวคนเดียวแต่เพื่อนคนอื่นยังเสี่ยงอยู่"},
+                {t:"ไปอุดหนุนเพราะหาง่ายดี", p:-3, r:"อย่าตกเป็นเหยื่อของพ่อค้าที่เห็นแก่เงินมากกว่าชีวิตเด็ก"}
+            ]
+        },
+        {
+            q:"คุณเครียดเรื่องสอบตก และมีเพื่อนยื่นบุหรี่ไฟฟ้าให้พร้อมบอกว่า 'สูบแล้วลืมทุกอย่าง' คุณจะเลือกทางไหน? (Special card)",
+            o:[
+                {t:"ปฏิเสธและไปวางแผนอ่านหนังสือใหม่", p:3, r:"ถูกต้อง! แก้ปัญหาที่ต้นเหตุดีกว่าใช้สิ่งเสพติดปิดบังความรู้สึก"},
+                {t:"รับมาถือไว้ดูแก้เครียด", p:-1, r:"ความเครียดไม่ได้หายไปเพียงเพราะถือของอันตราย"},
+                {t:"สูบให้ลืมความทุกข์", p:-2, r:"ความทุกข์ยังอยู่ แต่ที่เพิ่มมาคือสุขภาพที่แย่ลง"}
+            ]
+        },
+        {
+            q:"คุณได้รับรางวัลเป็นบัตรกำนัลซื้อน้ำยาบุหรี่ไฟฟ้าฟรีจากการสุ่มในอินเทอร์เน็ต คุณจะนำไปใช้หรือทิ้ง?",
+            o:[
+                {t:"กดรายงาน (Report) และลบทิ้ง", p:3, r:"เยี่ยม! ปฏิเสธการตลาดที่มุ่งเป้าทำร้ายเยาวชน"},
+                {t:"ส่งต่อรางวัลให้เพื่อนคนอื่น", p:-1, r:"การส่งมอบสิ่งอันตรายให้คนอื่นไม่ใช่สิ่งที่เพื่อนทำกัน"},
+                {t:"รีบกดรับของรางวัล", p:-1, r:"อย่าเห็นแก่ของฟรีที่มีราคาจ่ายเป็นสุขภาพของตัวเอง"}
+            ]
+        },
+        {
+            q:"คุณเจอ 'Toy Pod' ตกอยู่ที่สนามเด็กเล่นในชุมชน คุณจะทำอย่างไรกับมัน? (Special card)",
+            o:[
+                {t:"ใช้ทิชชู่หยิบทิ้งถังขยะหรือแจ้งเจ้าหน้าที่", p:3, r:"ดีมาก! ป้องกันไม่ให้เด็กเล็กเก็บไปกินหรือลองเล่น"},
+                {t:"เตะไปให้พ้นทาง", p:1, r:"ก็ดีกว่าปล่อยไว้ที่เดิม แต่อาจมีคนอื่นมาเจอต่อ"},
+                {t:"เก็บมาลองสูบดูว่ารสอะไร", p:-3, r:"อันตรายและสกปรกมาก! ของตกพื้นและมีเชื้อโรคแฝงอยู่"}
+            ]
+        },
+        {
+            q:"มีคนบอกว่า 'บุหรี่ไฟฟ้าไม่มีควันมือสอง' คุณจะอธิบายความจริงให้เขาฟังอย่างไร?",
+            o:[
+                {t:"อธิบายว่าละอองสารเคมีติดเสื้อผ้าได้", p:2, r:"ถูกต้อง! ละอองสารเคมีมีขนาดเล็กและเกาะติดพื้นผิวได้นาน"},
+                {t:"เชื่อเพราะไม่เห็นควันหนาๆ", p:-2, r:"สิ่งที่มองไม่เห็นไม่ได้แปลว่าไม่มีอันตราย สารเคมียังคงอยู่"},
+                {t:"เถียงกลับแรงๆ ว่ามั่วแล้ว", p:-2, r:"การใช้ความรู้คุยกันจะได้ผลดีกว่าการใช้อารมณ์"}
+            ]
+        }
+    ];
+
+    const DB_MISSIONS = [
+        { t: "หลับตาข้างซ้ายตอนตอบ", b: 3 },
+        { t: "ทำเสียงเป็ดก่อนเลือก", b: 2 },
+        { t: "พูดด้วยเสียงกระซิบ", b: 3 },
+        { t: "ยกแขนสองข้างขึ้นฟ้า", b: 3 },
+        { t: "ทำหน้าเหมือนแมวอ้อน", b: 2 },
+        { t: "กระโดด 1 ครั้งก่อนตอบ", b: 4 }
+    ];
+
+    let players = [], turnIdx = 0, usedCount = 0, targetCards = 20, targetMissions = 7, isRolling = false;
+    let decks = { yn:[], kn:[], sc:[], ms:[] };
+    let boardMap = [];
+
+    function selectPlayers(count, btn) {
+        document.querySelectorAll('.p-count-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if(count == 2) { targetCards = 20; targetMissions = 7; }
+        else if(count == 3) { targetCards = 30; targetMissions = 12; }
+        else if(count == 4) { targetCards = 40; targetMissions = 17; }
+        else if(count == 5) { targetCards = 50; targetMissions = 20; }
+
+        const box = document.getElementById('names-box'); box.innerHTML = '';
+        const colors = ['#6366f1', '#f43f5e', '#10b981', '#fbbf24', '#8b5cf6'];
+        for(let i=1; i<=count; i++) {
+            box.innerHTML += `
+                <div class="flex items-center gap-3 bg-slate-800/30 p-2 rounded-xl border border-white/5">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-black text-white" style="background:${colors[i-1]}">${i}</div>
+                    <input type="text" class="p-input bg-transparent border-none w-full font-bold text-white text-xs outline-none" value="HERO ${i}">
+                </div>`;
+        }
+    }
+
+    function shuffle(arr) { return arr.sort(() => Math.random() - 0.5); }
+
+    function startGame() {
+        const inps = document.querySelectorAll('.p-input');
+        if(inps.length === 0) return;
+
+        players = Array.from(inps).map((inp, i) => ({
+            id: i, name: inp.value || `P${i+1}`, pos: 0, score: 0, 
+            skip: 0, color: ['#6366f1', '#f43f5e', '#10b981', '#fbbf24', '#8b5cf6'][i]
+        }));
+        
+        decks.yn = shuffle([...DB_YN]);
+        decks.kn = shuffle([...DB_KN]);
+        decks.sc = shuffle([...DB_SC]);
+        decks.ms = shuffle([...DB_MISSIONS]);
+
+        let cardTypes = [];
+        for(let i=0; i<targetCards; i++) cardTypes.push(['yn','kn','sc'][i % 3]);
+        cardTypes = shuffle(cardTypes);
+        
+        let missionIdxs = new Set();
+        while(missionIdxs.size < Math.min(targetMissions, targetCards)) {
+            missionIdxs.add(Math.floor(Math.random()*targetCards));
+        }
+        window.gameQueue = cardTypes.map((t, idx) => ({ type: t, hasMission: missionIdxs.has(idx) }));
+
+        usedCount = 0; turnIdx = 0;
+        document.getElementById('card-counter').innerText = `0/${targetCards}`;
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        document.getElementById('game-screen').style.opacity = '1';
+        buildBoard(); render(); updateUI(); startTurn();
+    }
+
+    function buildBoard() {
+        const board = document.getElementById('board'); 
+        // Keep the center text
+        const center = board.querySelector('.board-center-text');
+        board.innerHTML = '';
+        board.appendChild(center);
+
+        const coords = [];
+        for(let i=0; i<=10; i++) coords.push({r:1, c:i+1}); 
+        for(let i=1; i<=10; i++) coords.push({r:i+1, c:11}); 
+        for(let i=9; i>=0; i--) coords.push({r:11, c:i+1}); 
+        for(let i=9; i>=1; i--) coords.push({r:i+1, c:1}); 
+
+        const randIdx = (n, start, len) => {
+            let s = new Set();
+            while(s.size < Math.min(n, len)) s.add(Math.floor(Math.random() * len) + start);
+            return s;
+        };
+
+        const empties = new Set([...randIdx(3, 1, 10), ...randIdx(4, 11, 10), ...randIdx(3, 21, 10), ...randIdx(4, 31, 9)]);
+        const checkIdx = [5, 16, 26, 36]; 
+        const planeIdx = [8, 19, 29, 39];
+        const cardTypes = ['yn', 'kn', 'sc'];
+        let typeCounter = 0;
+
+        boardMap = [];
+        coords.forEach((c, i) => {
+            let t = 'card', label = '', cls = '';
+            if(i === 0) { t = 'start'; label = 'START'; cls = 'cell-start'; }
+            else if(empties.has(i)) { t = 'empty'; label = 'EMPTY'; cls = 'cell-empty'; }
+            else if(checkIdx.includes(i)) { t = 'checkpoint'; label = '🚨 CHECK'; cls = 'type-checkpoint'; }
+            else if(planeIdx.includes(i)) { t = 'plane'; label = '✈️ PLANE'; cls = 'type-plane'; }
+            else {
+                let type = cardTypes[typeCounter % 3];
+                t = type;
+                label = type === 'yn' ? 'YES/NO' : (type === 'kn' ? 'KNOW' : 'SCEN');
+                cls = type === 'yn' ? 'type-yesno' : (type === 'kn' ? 'type-knowledge' : 'type-scenario');
+                typeCounter++;
+            }
+            boardMap[i] = t;
+            const d = document.createElement('div');
+            d.className = `cell ${cls}`; d.style.gridRow = c.r; d.style.gridColumn = c.c; d.id = `cell-${i}`;
+            d.innerText = label;
+            board.appendChild(d);
+        });
+    }
+
+    function rollDice() {
+        if(isRolling) return;
+        const p = players[turnIdx];
+        if(p.skip > 0) { p.skip--; showMsg(`🛑 ${p.name} ถูกพักทอย 1 ตา!`, nextTurn); return; }
+        isRolling = true;
+        const d = document.getElementById('dice');
+        let val = Math.floor(Math.random()*6)+1, c=0;
+        let itv = setInterval(() => {
+            d.innerText = ['⚀','⚁','⚂','⚃','⚄','⚅'][Math.floor(Math.random()*6)];
+            if(c++ > 8) {
+                clearInterval(itv); d.innerText = ['⚀','⚁','⚂','⚃','⚄','⚅'][val-1];
+                p.pos = (p.pos + val) % 40;
+                render(); setTimeout(() => handleTile(p), 400);
+            }
+        }, 60);
+    }
+
+    function handleTile(p) {
+        const type = boardMap[p.pos];
+        if(type === 'empty') { showMsg(`🍃 ปลอดภัย!<br><span class="text-xs">ไม่มีผลต่อคะแนน</span>`, nextTurn); }
+        else if(type === 'checkpoint') { p.skip = 1; showMsg(`🚨 Checkpoint! ${p.name} หยุดพัก 1 ตา`, nextTurn); }
+        else if(type === 'plane') { showMsg(`✈️ Plane Ticket!<br><span class="text-xs">ไม่มีผลต่อคะแนน ได้ทอยใหม่ทันที</span>`, () => isRolling = false); }
+        else {
+            if(usedCount < targetCards) openNextCard(p); else nextTurn();
+        }
+    }
+
+    function openNextCard(p) {
+        const cardInfo = window.gameQueue[usedCount];
+        usedCount++;
+        document.getElementById('card-counter').innerText = `${usedCount}/${targetCards}`;
+
+        let type = cardInfo.type;
+        if(decks[type].length === 0) decks[type] = shuffle([...(type==='yn'?DB_YN:(type==='kn'?DB_KN:DB_SC))]);
+        
+        let card = decks[type].pop(); 
+        const m = document.getElementById('modal'), btns = document.getElementById('card-btns');
+        m.classList.remove('hidden');
+        document.getElementById('type-box').classList.add('hidden');
+        document.getElementById('feedback-summary').classList.add('hidden');
+        document.getElementById('final-results').classList.add('hidden');
+        document.getElementById('card-question').innerText = card.q;
+        btns.innerHTML = '';
+
+        const badge = document.getElementById('card-badge');
+        badge.innerText = type==='yn'?'จริงหรือหลอก?':(type==='kn'?'ความรู้':'สถานการณ์');
+        badge.className = `inline-block px-3 py-1 rounded-full text-[9px] font-black text-white mb-4 ${type==='yn'?'bg-sky-500':(type==='kn'?'bg-pink-500':'bg-rose-500')}`;
+
+        let mission = cardInfo.hasMission ? (decks.ms.length > 0 ? decks.ms.pop() : null) : null;
+        if(mission) {
+            const mb = document.createElement('div');
+            mb.className = "mb-4 p-2 bg-amber-50 text-amber-700 border border-dashed border-amber-200 rounded-lg text-[10px] font-bold";
+            mb.innerText = `🕵️ ภารกิจลับ: ${mission.t}`;
+            btns.appendChild(mb);
+        }
+
+        if(type === 'yn') {
+            btns.appendChild(createBtn("จริง (YES)", () => processAnswer(card.a === true, 10, card.r, p, type, mission)));
+            btns.appendChild(createBtn("หลอก (NO)", () => processAnswer(card.a === false, 10, card.r, p, type, mission)));
+        } else if(type === 'kn') {
+            document.getElementById('type-box').classList.remove('hidden');
+            document.getElementById('type-input').value = '';
+            btns.appendChild(createBtn("ส่งคำตอบ", () => {
+                let val = document.getElementById('type-input').value.toLowerCase();
+                let ok = card.k.some(k => val.includes(k.toLowerCase()));
+                processAnswer(ok, 15, ok?"ถูกต้อง!":`เฉลยคือ: ${card.k[0]}<br>${card.r}`, p, type, mission);
+            }));
+        } else {
+            shuffle([...card.o]).forEach((opt) => {
+                btns.appendChild(createBtn(opt.t, () => processAnswer(true, opt.p, opt.r, p, type, mission, opt.p)));
+            });
+        }
+    }
+
+    function processAnswer(isSuccess, qPts, feedback, p, type, mission, customScore = null) {
+        let finalQPts = (customScore !== null) ? customScore : (isSuccess ? qPts : (type === 'kn' ? 0 : -10));
+        let qLabel = (customScore !== null) ? "ผลลัพธ์การตัดสินใจ" : (isSuccess ? "ตอบถูก" : (type === 'kn' ? "ตอบผิด" : "ตอบผิด (หักแต้ม)"));
+
+        if(mission) {
+            document.getElementById('card-question').innerText = "ทำภารกิจลับสำเร็จหรือไม่?";
+            const btns = document.getElementById('card-btns');
+            btns.innerHTML = '';
+            btns.appendChild(createBtn(`ทำสำเร็จ (+${mission.b})`, () => showSummary(p, finalQPts, qLabel, mission.b, "ภารกิจสำเร็จ", feedback)));
+            btns.appendChild(createBtn("ลืม/ไม่ได้ทำ (+0)", () => showSummary(p, finalQPts, qLabel, 0, "ลืมภารกิจ", feedback)));
+        } else showSummary(p, finalQPts, qLabel, 0, "", feedback);
+    }
+
+    function showSummary(p, qPts, qL, mPts, mL, explain) {
+        p.score += (qPts + mPts);
+        document.getElementById('feedback-summary').classList.remove('hidden');
+        document.getElementById('type-box').classList.add('hidden');
+        document.getElementById('card-question').innerHTML = `<span class="${(qPts+mPts)>=0?'text-green-600':'text-red-600'} font-black text-2xl">${(qPts+mPts)>=0?'+':''}${qPts+mPts} แต้ม</span>`;
+        document.getElementById('feedback-list').innerHTML = `
+            <div class="flex justify-between text-xs font-bold bg-slate-100 p-2 rounded-lg"><span>${qL}</span><span>${qPts}</span></div>
+            ${mL?`<div class="flex justify-between text-xs font-bold bg-amber-50 p-2 rounded-lg"><span>${mL}</span><span>+${mPts}</span></div>`:''}
+            <div class="mt-3 text-[11px] text-slate-700 text-center font-bold px-2 leading-relaxed">${explain}</div>`;
+        const btns = document.getElementById('card-btns');
+        btns.innerHTML = '';
+        btns.appendChild(createBtn("ถัดไป", () => {
+            document.getElementById('modal').classList.add('hidden');
+            updateUI();
+            if(usedCount >= targetCards) gameOver(); else nextTurn();
+        }));
+    }
+
+    function showMsg(txt, cb) {
+        const m = document.getElementById('modal'), btns = document.getElementById('card-btns');
+        m.classList.remove('hidden');
+        document.getElementById('card-badge').className = "hidden";
+        document.getElementById('card-question').innerHTML = txt;
+        btns.innerHTML = '';
+        btns.appendChild(createBtn("ตกลง", () => { m.classList.add('hidden'); if(cb) cb(); }));
+    }
+
+    function gameOver() {
+        const m = document.getElementById('modal');
+        m.classList.remove('hidden');
+        document.getElementById('card-badge').className = "hidden";
+        document.getElementById('card-question').innerText = "🏆 ตารางอันดับสุดท้าย";
+        document.getElementById('final-results').classList.remove('hidden');
+        document.getElementById('feedback-summary').classList.add('hidden');
+        let sorted = [...players].sort((a,b) => b.score - a.score);
+        document.getElementById('final-rank-list').innerHTML = sorted.map((p, i) => `
+            <div class="flex justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 mb-1 font-black text-sm">
+                <span>#${i+1} ${p.name}</span><span class="text-rose-600">${p.score}</span>
+            </div>`).join('');
+        document.getElementById('card-btns').innerHTML = '';
+        document.getElementById('card-btns').appendChild(createBtn("เริ่มเกมใหม่ (Back to Start)", () => {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            // Re-select default player count to refresh inputs
+            const activeBtn = document.querySelector('.p-count-btn.active');
+            selectPlayers(parseInt(activeBtn.innerText), activeBtn);
+        }));
+    }
+
+    function createBtn(t, f) {
+        const b = document.createElement('button');
+        b.className = "modal-btn"; b.innerHTML = t; b.onclick = f; return b;
+    }
+
+    function nextTurn() { turnIdx = (turnIdx + 1) % players.length; startTurn(); }
+    function startTurn() {
+        const p = players[turnIdx];
+        document.getElementById('active-player-name').innerText = p.name;
+        document.getElementById('active-player-name').style.color = p.color;
+        isRolling = false;
+    }
+    function updateUI() {
+        const s = [...players].sort((a,b) => b.score - a.score);
+        document.getElementById('rankings').innerHTML = s.map((p, i) => `
+            <div class="flex justify-between items-center text-[9px] font-black">
+                <span style="color:${p.color}">${i===0?'👑':''} ${p.name} ${p.skip>0?'🚨':''}</span>
+                <span class="text-white">${p.score}</span>
+            </div>`).join('');
+    }
+    function render() {
+        document.querySelectorAll('.player-token').forEach(e => e.remove());
+        players.forEach(p => {
+            const cell = document.getElementById(`cell-${p.pos}`);
+            if(!cell) return;
+            const t = document.createElement('div');
+            t.className = "player-token"; t.style.backgroundColor = p.color;
+            let sibs = players.filter(x => x.pos === p.pos && x.id < p.id).length;
+            t.style.left = `${1 + (sibs * 2.5)}px`; t.style.top = `${1 + (sibs * 2.5)}px`;
+            cell.appendChild(t);
+        });
+    }
+
+    window.onload = () => selectPlayers(2, document.querySelector('.p-count-btn'));
+</script>
+</body>
+</html>
+
+```
